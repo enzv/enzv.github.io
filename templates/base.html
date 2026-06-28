@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}}</title>
+  <meta name="description" content="{{.SiteDescription}}">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml">
+</head>
+<body>
+  <header id="header">
+    <a id="logo" href="/"><img class="site-logo" src="/logo.svg" alt="{{.SiteTitle}}"></a>
+    <a id="headerLink" href="/">{{.SiteTitle}}</a>
+    <span id="headerSubtitle">{{.SiteDescription}}</span>
+  </header>
+
+  <nav id="menu" aria-label="site">
+    <a href="/">home</a>
+    <a href="/posts/index.html">posts</a>
+    <a href="https://github.com/enzv">code</a>
+    <a href="/rss.xml">rss</a>
+  </nav>
+
+  <main id="main">
+    {{.Body}}
+  </main>
+
+  <footer id="footer">
+    <p><small>built with {{.GoVersion}}</small></p>
+  </footer>
+</body>
+</html>

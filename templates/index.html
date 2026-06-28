@@ -1,0 +1,13 @@
+<article>
+{{.Body}}
+
+{{if eq .Path "/posts/"}}
+{{if .Pages}}
+<ul>
+{{range .Pages}}
+<li><time>{{.Date}}</time> <a href="{{.Path}}">{{.Title}}</a></li>
+{{end}}
+</ul>
+{{end}}
+{{end}}
+</article>

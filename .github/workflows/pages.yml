@@ -1,0 +1,32 @@
+name: pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    env:
+      GO111MODULE: off
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache: false
+
+      - run: go run .
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+
+      - uses: actions/deploy-pages@v4
