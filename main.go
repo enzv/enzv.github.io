@@ -144,8 +144,16 @@ func main() {
 }
 
 func serveSite(outputDir string) error {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := buildSite(defaultContentDir, defaultStaticDir, defaultTemplatesDir, outputDir); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		http.FileServer(http.Dir(outputDir)).ServeHTTP(w, r)
+	})
+
 	fmt.Println("serving http://127.0.0.1:8080")
-	return http.ListenAndServe("127.0.0.1:8080", http.FileServer(http.Dir(outputDir)))
+	return http.ListenAndServe("127.0.0.1:8080", handler)
 }
 
 func buildSite(contentDir, staticDir, templatesDir, outputDir string) error {
