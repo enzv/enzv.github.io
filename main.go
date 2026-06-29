@@ -8,9 +8,9 @@
 // A .godoc file is plain text rendered by go/doc/comment. If plain text runs
 // out of road, a <raw> block passes trusted HTML straight through, because HTML
 // is not contraband and adults may write a figure tag without summoning a
-// plugin ecosystem. The first heading becomes the page title. The file
-// modification time becomes the page date. Non-.godoc files are copied as
-// files, which is what files usually want.
+// plugin ecosystem. The first heading becomes the page title. Posts must start
+// with a YYYY-MM-DD- filename prefix, and that prefix becomes the page date.
+// Non-.godoc files are copied as files, which is what files usually want.
 //
 // base.html wraps the site. page.html wraps normal pages. index.html wraps
 // index.godoc pages. Index pages may list sibling .godoc files through .Pages.
@@ -312,7 +312,11 @@ func buildGodoc(path, rel, outputDir string, info os.FileInfo, baseTemplate, pag
 		return nil, nil, fmt.Errorf("render content file %q: %w", path, err)
 	}
 	title := pageTitle(firstHeading, path)
-	date := info.ModTime().Format("2006-01-02")
+	publishedAt, err := publishedAt(path, info.ModTime())
+	if err != nil {
+		return nil, nil, err
+	}
+	date := publishedAt.Format("2006-01-02")
 	outRel := outputRel(rel)
 	urlPath := pagePath(outRel)
 	page := pageData{
@@ -347,7 +351,7 @@ func buildGodoc(path, rel, outputDir string, info os.FileInfo, baseTemplate, pag
 
 	sitemapEntry := &sitemapEntry{
 		Loc:     absoluteURL(page.Path),
-		Lastmod: info.ModTime().Format("2006-01-02"),
+		Lastmod: publishedAt.Format("2006-01-02"),
 	}
 
 	if !isPostPath(rel) {
@@ -359,9 +363,9 @@ func buildGodoc(path, rel, outputDir string, info os.FileInfo, baseTemplate, pag
 		Title:       title,
 		Link:        link,
 		GUID:        link,
-		PubDate:     info.ModTime().Format(time.RFC1123Z),
+		PubDate:     publishedAt.Format(time.RFC1123Z),
 		Description: bodyHTML,
-		modTime:     info.ModTime(),
+		modTime:     publishedAt,
 	}, sitemapEntry, nil
 }
 
@@ -370,6 +374,30 @@ func pageTitle(firstHeading, path string) string {
 		return heading
 	}
 	return strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+}
+
+func publishedAt(path string, modTime time.Time) (time.Time, error) {
+	base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	if len(base) < len("2006-01-02-") || base[4] != '-' || base[7] != '-' || base[10] != '-' {
+		if isPostFile(path) {
+			return time.Time{}, fmt.Errorf("missing date prefix in %q", path)
+		}
+		return modTime, nil
+	}
+
+	publishedAt, err := time.ParseInLocation("2006-01-02", base[:10], modTime.Location())
+	if err != nil {
+		return time.Time{}, fmt.Errorf("invalid date prefix in %q: %w", path, err)
+	}
+	return publishedAt, nil
+}
+
+func isPostFile(path string) bool {
+	if isIndexFile(path) {
+		return false
+	}
+	path = filepath.ToSlash(path)
+	return path == "posts" || strings.HasPrefix(path, "posts/") || strings.Contains(path, "/posts/")
 }
 
 func renderPage(baseTemplate, pageTemplate, indexTemplate *template.Template, page pageData, rel string) (string, error) {
@@ -475,6 +503,10 @@ func siblingPages(path, rel string) ([]pageLink, error) {
 		if err != nil {
 			return nil, fmt.Errorf("stat sibling page %q: %w", fullPath, err)
 		}
+		publishedAt, err := publishedAt(fullPath, info.ModTime())
+		if err != nil {
+			return nil, err
+		}
 
 		data, err := os.ReadFile(fullPath)
 		if err != nil {
@@ -490,9 +522,9 @@ func siblingPages(path, rel string) ([]pageLink, error) {
 			pageLink: pageLink{
 				Title: pageTitle(firstHeading, fullPath),
 				Path:  pagePath(outputRel(siblingRel)),
-				Date:  info.ModTime().Format("2006-01-02"),
+				Date:  publishedAt.Format("2006-01-02"),
 			},
-			modTime: info.ModTime(),
+			modTime: publishedAt,
 		})
 	}
 

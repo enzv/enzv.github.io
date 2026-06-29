@@ -94,8 +94,8 @@ func TestRenderGodoc(t *testing.T) {
 		},
 		{
 			Name:  "internal link definition",
-			Input: "See [Post].\n\n[Post]: /posts/text-in-html-out/\n",
-			Body:  "<p>See <a href=\"/posts/text-in-html-out/\">Post</a>.\n",
+			Input: "See [Post].\n\n[Post]: /posts/2026-06-27-text-in-html-out/\n",
+			Body:  "<p>See <a href=\"/posts/2026-06-27-text-in-html-out/\">Post</a>.\n",
 		},
 		{
 			Name:  "raw html is escaped",
@@ -144,7 +144,7 @@ func TestBuildSiteOutputs(t *testing.T) {
 		t.Fatalf("buildSite: %v", err)
 	}
 
-	newerHTML := readTestFile(t, filepath.Join(site.outputDir, "posts", "newer", "index.html"))
+	newerHTML := readTestFile(t, filepath.Join(site.outputDir, "posts", "2026-06-27-newer", "index.html"))
 	if !strings.Contains(newerHTML, "<h1>Newer</h1>\n<p>post body\n") {
 		t.Fatalf("newer.html content: %q", newerHTML)
 	}
@@ -184,7 +184,7 @@ func TestBuildSiteOutputs(t *testing.T) {
 		t.Fatalf("file.st content: got %q want %q", fileST, "legacy st\n")
 	}
 
-	if !strings.Contains(newerHTML, "Newer|/posts/newer/|2026-06-27|"+siteTitle+"|"+siteDescription) {
+	if !strings.Contains(newerHTML, "Newer|/posts/2026-06-27-newer/|2026-06-27|"+siteTitle+"|"+siteDescription) {
 		t.Fatalf("newer.html should contain Title, Path, Date, SiteTitle, and SiteDescription in template header: %q", newerHTML)
 	}
 	if !strings.Contains(newerHTML, runtime.Version()) {
@@ -310,7 +310,7 @@ func TestBuildSiteRSS(t *testing.T) {
 		t.Fatalf("older rss item title: got %q want %q", older.Title, "Older")
 	}
 
-	wantNewerLink := strings.TrimRight(siteURL, "/") + "/posts/newer/"
+	wantNewerLink := strings.TrimRight(siteURL, "/") + "/posts/2026-06-27-newer/"
 	if newer.Link != wantNewerLink {
 		t.Fatalf("newest rss item link: got %q want %q", newer.Link, wantNewerLink)
 	}
@@ -318,16 +318,18 @@ func TestBuildSiteRSS(t *testing.T) {
 		t.Fatalf("newest rss item guid: got %q want %q", newer.GUID, newer.Link)
 	}
 
-	wantOlderLink := strings.TrimRight(siteURL, "/") + "/posts/older/"
+	wantOlderLink := strings.TrimRight(siteURL, "/") + "/posts/2026-06-20-older/"
 	if older.Link != wantOlderLink {
 		t.Fatalf("older rss item link: got %q want %q", older.Link, wantOlderLink)
 	}
 
-	if newer.PubDate != site.newerTime.Format(time.RFC1123Z) {
-		t.Fatalf("newest rss item pubDate: got %q want %q", newer.PubDate, site.newerTime.Format(time.RFC1123Z))
+	wantNewerPubDate := time.Date(2026, 6, 27, 0, 0, 0, 0, site.newerTime.Location()).Format(time.RFC1123Z)
+	if newer.PubDate != wantNewerPubDate {
+		t.Fatalf("newest rss item pubDate: got %q want %q", newer.PubDate, wantNewerPubDate)
 	}
-	if older.PubDate != site.olderTime.Format(time.RFC1123Z) {
-		t.Fatalf("older rss item pubDate: got %q want %q", older.PubDate, site.olderTime.Format(time.RFC1123Z))
+	wantOlderPubDate := time.Date(2026, 6, 20, 0, 0, 0, 0, site.olderTime.Location()).Format(time.RFC1123Z)
+	if older.PubDate != wantOlderPubDate {
+		t.Fatalf("older rss item pubDate: got %q want %q", older.PubDate, wantOlderPubDate)
 	}
 
 	if !strings.Contains(string(rssData), "<description>&lt;h1&gt;Newer&lt;/h1&gt;") {
@@ -359,14 +361,14 @@ func TestBuildSiteDeterministic(t *testing.T) {
 	}
 
 	firstRSS := readTestFile(t, filepath.Join(site.outputDir, "rss.xml"))
-	firstHTML := readTestFile(t, filepath.Join(site.outputDir, "posts", "newer", "index.html"))
+	firstHTML := readTestFile(t, filepath.Join(site.outputDir, "posts", "2026-06-27-newer", "index.html"))
 
 	if err := buildSite(site.contentDir, site.staticDir, site.templatesDir, site.outputDir); err != nil {
 		t.Fatalf("second buildSite: %v", err)
 	}
 
 	secondRSS := readTestFile(t, filepath.Join(site.outputDir, "rss.xml"))
-	secondHTML := readTestFile(t, filepath.Join(site.outputDir, "posts", "newer", "index.html"))
+	secondHTML := readTestFile(t, filepath.Join(site.outputDir, "posts", "2026-06-27-newer", "index.html"))
 
 	if firstRSS != secondRSS {
 		t.Fatalf("rss.xml changed between builds:\nfirst:\n%s\nsecond:\n%s", firstRSS, secondRSS)
@@ -410,8 +412,8 @@ func TestBuildSiteWritesSitemap(t *testing.T) {
 		base + "/",
 		base + "/about/",
 		base + "/notes/note/",
-		base + "/posts/newer/",
-		base + "/posts/older/",
+		base + "/posts/2026-06-20-older/",
+		base + "/posts/2026-06-27-newer/",
 	}
 
 	if strings.Join(gotLocs, "\n") != strings.Join(wantLocs, "\n") {
@@ -421,11 +423,11 @@ func TestBuildSiteWritesSitemap(t *testing.T) {
 	if gotLastmod[base+"/"] != site.newerTime.Format("2006-01-02") {
 		t.Fatalf("sitemap lastmod for root: got %q want %q", gotLastmod[base+"/"], site.newerTime.Format("2006-01-02"))
 	}
-	if gotLastmod[base+"/posts/newer/"] != site.newerTime.Format("2006-01-02") {
-		t.Fatalf("sitemap lastmod for newer: got %q want %q", gotLastmod[base+"/posts/newer/"], site.newerTime.Format("2006-01-02"))
+	if gotLastmod[base+"/posts/2026-06-27-newer/"] != "2026-06-27" {
+		t.Fatalf("sitemap lastmod for newer: got %q want %q", gotLastmod[base+"/posts/2026-06-27-newer/"], "2026-06-27")
 	}
-	if gotLastmod[base+"/posts/older/"] != site.olderTime.Format("2006-01-02") {
-		t.Fatalf("sitemap lastmod for older: got %q want %q", gotLastmod[base+"/posts/older/"], site.olderTime.Format("2006-01-02"))
+	if gotLastmod[base+"/posts/2026-06-20-older/"] != "2026-06-20" {
+		t.Fatalf("sitemap lastmod for older: got %q want %q", gotLastmod[base+"/posts/2026-06-20-older/"], "2026-06-20")
 	}
 
 	if strings.Contains(string(sitemapData), "notes.txt") || strings.Contains(string(sitemapData), "legacy.md") || strings.Contains(string(sitemapData), "file.st") {
@@ -433,6 +435,40 @@ func TestBuildSiteWritesSitemap(t *testing.T) {
 	}
 	if strings.Contains(string(sitemapData), "style.css") || strings.Contains(string(sitemapData), "rss.xml") || strings.Contains(string(sitemapData), "sitemap.xml") {
 		t.Fatalf("sitemap should exclude static and generated files: %q", string(sitemapData))
+	}
+}
+
+func TestBuildSiteRejectsInvalidDatePrefix(t *testing.T) {
+	root := t.TempDir()
+	contentDir := filepath.Join(root, "content")
+	staticDir := filepath.Join(root, "static")
+	templatesDir := filepath.Join(root, "templates")
+	outputDir := filepath.Join(root, "public")
+
+	writeTestFile(t, filepath.Join(contentDir, "posts", "2026-99-99-bad.godoc"), "# Bad\n")
+	writeTestFile(t, filepath.Join(staticDir, "style.css"), "body{}\n")
+	writeTestFile(t, filepath.Join(templatesDir, "base.html"), "<!doctype html>\n<html><body>{{.Body}}</body></html>\n")
+
+	err := buildSite(contentDir, staticDir, templatesDir, outputDir)
+	if err == nil || !strings.Contains(err.Error(), "invalid date prefix") {
+		t.Fatalf("want invalid date prefix error, got %v", err)
+	}
+}
+
+func TestBuildSiteRejectsMissingDatePrefix(t *testing.T) {
+	root := t.TempDir()
+	contentDir := filepath.Join(root, "content")
+	staticDir := filepath.Join(root, "static")
+	templatesDir := filepath.Join(root, "templates")
+	outputDir := filepath.Join(root, "public")
+
+	writeTestFile(t, filepath.Join(contentDir, "posts", "bad.godoc"), "# Bad\n")
+	writeTestFile(t, filepath.Join(staticDir, "style.css"), "body{}\n")
+	writeTestFile(t, filepath.Join(templatesDir, "base.html"), "<!doctype html>\n<html><body>{{.Body}}</body></html>\n")
+
+	err := buildSite(contentDir, staticDir, templatesDir, outputDir)
+	if err == nil || !strings.Contains(err.Error(), "missing date prefix") {
+		t.Fatalf("want missing date prefix error, got %v", err)
 	}
 }
 
@@ -449,8 +485,8 @@ func newTestSite(t *testing.T) testSite {
 		olderTime:    time.Date(2026, 6, 20, 9, 0, 0, 0, time.FixedZone("PET", -5*60*60)),
 	}
 
-	writeTestFile(t, filepath.Join(site.contentDir, "posts", "newer.godoc"), "# Newer\n\npost body\n")
-	writeTestFile(t, filepath.Join(site.contentDir, "posts", "older.godoc"), "# Older\n\nold body\n")
+	writeTestFile(t, filepath.Join(site.contentDir, "posts", "2026-06-27-newer.godoc"), "# Newer\n\npost body\n")
+	writeTestFile(t, filepath.Join(site.contentDir, "posts", "2026-06-20-older.godoc"), "# Older\n\nold body\n")
 	writeTestFile(t, filepath.Join(site.contentDir, "posts", "ignored.txt"), "ignored text\n")
 	writeTestFile(t, filepath.Join(site.contentDir, "posts", "ignored.md"), "# ignored markdown\n")
 	writeTestFile(t, filepath.Join(site.contentDir, "posts", "ignored.st"), "ignored st\n")
@@ -465,8 +501,8 @@ func newTestSite(t *testing.T) testSite {
 	writeTestFile(t, filepath.Join(site.staticDir, "style.css"), "body{}\n")
 	writeTestFile(t, filepath.Join(site.templatesDir, "base.html"), "<!doctype html>\n<html><body><header>{{.Title}}|{{.Path}}|{{.Date}}|{{.SiteTitle}}|{{.SiteDescription}}</header>{{.Body}}<footer>{{.GoVersion}}</footer></body></html>\n")
 
-	setModTime(t, filepath.Join(site.contentDir, "posts", "newer.godoc"), site.newerTime)
-	setModTime(t, filepath.Join(site.contentDir, "posts", "older.godoc"), site.olderTime)
+	setModTime(t, filepath.Join(site.contentDir, "posts", "2026-06-27-newer.godoc"), site.newerTime)
+	setModTime(t, filepath.Join(site.contentDir, "posts", "2026-06-20-older.godoc"), site.olderTime)
 	setModTime(t, filepath.Join(site.contentDir, "index.godoc"), site.newerTime)
 	setModTime(t, filepath.Join(site.contentDir, "about.godoc"), site.olderTime)
 	setModTime(t, filepath.Join(site.contentDir, "notes", "note.godoc"), site.olderTime)
